@@ -150,13 +150,14 @@ public:
     // 渲染整个屏幕（支持颜色合并优化）
     void render() const {
         for (int row = 0; row < rows_; ++row) {
-            render_row(row);
+            render_row(row, row == rows_ - 1);  // 最后一行不输出换行
         }
         std::cout.flush();
     }
     
     // 渲染单行（支持颜色合并）
-    void render_row(int row) const {
+    // is_last_row: 如果是最后一行，不输出换行符，避免屏幕底部出现空行
+    void render_row(int row, bool is_last_row = false) const {
         if (row < 0 || row >= rows_) return;
         
         std::ostringstream oss;
@@ -185,7 +186,12 @@ public:
             oss << "\033[0m";
         }
         
-        std::cout << oss.str() << "\r\n";
+        // 最后一行不输出换行，避免屏幕底部出现空行
+        if (is_last_row) {
+            std::cout << oss.str();
+        } else {
+            std::cout << oss.str() << "\r\n";
+        }
     }
     
     // 获取尺寸

@@ -9,12 +9,18 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include_directories(include)
 
 # 源文件
-set(SOURCES
+set(SOURCES_CHESS
     src/chess.cpp
 )
 
+set(SOURCES_MATRIX
+    src/matrix.cpp
+)
+
 # 可执行文件
-add_executable(chess ${SOURCES})
+add_executable(chess ${SOURCES_CHESS})
+add_executable(matrix ${SOURCES_MATRIX})
 
 # 编译选项
 target_compile_options(chess PRIVATE -Wall -Wextra)
+target_compile_options(matrix PRIVATE -Wall -Wextra)
