@@ -1,5 +1,4 @@
 #pragma once
-#include <cassert>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -43,7 +42,7 @@ struct Cell {
 namespace detail {
     // 将UTF-8字符串转换为Unicode码点
     inline uint32_t utf8_to_codepoint(const std::string& utf8) {
-        if (utf8.empty()) return ' ';
+        if (utf8.empty()) return ' ';//TODO: should return ''? or error?
         unsigned char byte = static_cast<unsigned char>(utf8[0]);
         if ((byte & 0x80) == 0) {
             return byte;  // ASCII
@@ -221,119 +220,6 @@ inline std::vector<uint32_t> parse_utf8(const std::string& str) {
         i += charLen;
     }
     return codepoints;
-}
-
-// 保留原有API的兼容性包装类
-class string : public std::vector<std::string> {
-public:
-    string() {}
-    string(const char *str) : string(std::string(str)) {}
-    string(const std::string &str) {
-        int i = 0;
-        int len = str.size();
-        while (i < len) {
-            unsigned char byte = static_cast<unsigned char>(str[i]);
-            int charLen = 1;
-            
-            if ((byte & 0x80) == 0) {
-                charLen = 1;
-            } else if ((byte & 0xE0) == 0xC0) {
-                charLen = 2;
-            } else if ((byte & 0xF0) == 0xE0) {
-                charLen = 3;
-            } else if ((byte & 0xF8) == 0xF0) {
-                charLen = 4;
-            }
-            
-            this->emplace_back(str.substr(i, charLen));
-            i += charLen;
-        }
-    }
-    
-    friend std::ostream &operator<<(std::ostream &os, const string &str) {
-        for (size_t i = 0; i < str.size(); i++) {
-            os << str[i];
-        }
-        return os;
-    }
-    
-    string operator+(const string &str) {
-        string result = *this;
-        for (size_t i = 0; i < str.size(); i++) {
-            result.emplace_back(str[i]);
-        }
-        return result;
-    }
-    
-    string operator+(const std::string &str) {
-        string tmp(str);
-        return *this + tmp;
-    }
-    
-    string operator+(const char *str) {
-        return *this + std::string(str);
-    }
-};
-
-// 兼容原有color类
-class color {
-public:
-    uint8_t fr, fg, rb;
-    uint8_t br, bg, bb;
-    
-    constexpr color(const uint8_t fr, const uint8_t fg, const uint8_t rb, 
-                   const uint8_t br, const uint8_t bg, const uint8_t bb)
-        : fr(fr), fg(fg), rb(rb), br(br), bg(bg), bb(bb) {}
-    
-    constexpr color(const int fc, const int bc)
-        : fr((uint8_t)((fc >> 16) & 0xFF))
-        , fg((uint8_t)((fc >> 8) & 0xFF))
-        , rb((uint8_t)(fc & 0xFF))
-        , br((uint8_t)((bc >> 16) & 0xFF))
-        , bg((uint8_t)((bc >> 8) & 0xFF))
-        , bb((uint8_t)(bc & 0xFF))
-    {}
-    
-    // 转换为新的Color结构
-    Color to_color() const {
-        int fg_color = (fr << 16) | (fg << 8) | rb;
-        int bg_color = (br << 16) | (bg << 8) | bb;
-        return Color(fg_color, bg_color);
-    }
-    
-    friend std::ostream &operator<<(std::ostream &os, const color &) {
-        return os;
-    }
-};
-
-// 兼容原有API：color_it_all(string, color)
-inline string color_it_all(string str, color c) {
-    string result;
-    std::string color_seq = "\033[38;2;" + std::to_string((int)c.fr) + ";" + 
-                           std::to_string((int)c.fg) + ";" + std::to_string((int)c.rb) + 
-                           ";48;2;" + std::to_string((int)c.br) + ";" + 
-                           std::to_string((int)c.bg) + ";" + std::to_string((int)c.bb) + "m";
-    std::string reset = "\033[0m";
-    
-    for (size_t i = 0; i < str.size(); i++) {
-        result.emplace_back(color_seq + str[i] + reset);
-    }
-    return result;
-}
-
-// 兼容原有API：color_it_all(string, vector<color>)
-inline string color_it_all(string chars, std::vector<color> c) {
-    assert(chars.size() == c.size());
-    string result;
-    
-    for (size_t i = 0; i < chars.size(); i++) {
-        std::string color_seq = "\033[38;2;" + std::to_string(c[i].fr) + ";" + 
-                               std::to_string(c[i].fg) + ";" + std::to_string(c[i].rb) + 
-                               ";48;2;" + std::to_string(c[i].br) + ";" + 
-                               std::to_string(c[i].bg) + ";" + std::to_string(c[i].bb) + "m";
-        result.emplace_back(color_seq + chars[i] + "\033[0m");
-    }
-    return result;
 }
 
 // 其他工具函数
