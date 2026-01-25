@@ -112,7 +112,7 @@ void draw_elevator_system(terminal::Screen& screen, const ElevatorSystem& system
                 terminal::Color dir_color;
                 
                 if (e.is_stopped()) {
-                    dir_char = 0x25CF;  // ● 停靠中
+                    dir_char = 0x25CB;  // ○
                     dir_color = idle_color;
                 } else if (e.direction() == Direction::UP) {
                     dir_char = 0x25B2;  // ▲
@@ -121,7 +121,7 @@ void draw_elevator_system(terminal::Screen& screen, const ElevatorSystem& system
                     dir_char = 0x25BC;  // ▼
                     dir_color = down_color;
                 } else {
-                    dir_char = 0x25CB;  // ○
+                    dir_char = 0x25CF;  // ● 停靠中
                     dir_color = idle_color;
                 }
                 
@@ -130,7 +130,9 @@ void draw_elevator_system(terminal::Screen& screen, const ElevatorSystem& system
                 
                 // 显示乘客数（固定格式：[N] 或 [NN]，最多2位数）
                 int passengers = e.passenger_count();
+                    // DEBUG("excute here 0 \n");
                 if (passengers > 0) {
+                    DEBUG("excute here \n");
                     screen.set_char(row, col++, '[', text_color);
                     std::string p_str = std::to_string(passengers);
                     // 确保乘客数显示不超过2位

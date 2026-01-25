@@ -29,4 +29,4 @@ add_executable(elevator ${SOURCES_ELEVATOR})
 # 编译选项
 target_compile_options(chess PRIVATE -Wall -Wextra)
 target_compile_options(matrix PRIVATE -Wall -Wextra)
-target_compile_options(elevator PRIVATE -Wall -Wextra)
+target_compile_options(elevator PRIVATE -g -Wall -Wextra)

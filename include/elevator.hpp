@@ -1,4 +1,5 @@
 #pragma once
+#include "debug.hpp"
 #include <stdexcept>
 #include <vector>
 #include <queue>
@@ -60,7 +61,7 @@ public:
     
     PassengerRequest pop_down_request() {
         PassengerRequest req = down_queue_.front();
-        down_queue_.erase(up_queue_.begin());
+        down_queue_.erase(down_queue_.begin());
         return req;
     }
     
@@ -83,16 +84,16 @@ class Elevator {
 private:
     int id_;
     int current_floor_;           // 当前位置（1-20）
-    Direction direction_;         // 当前方向
     std::vector<int> target_floors_;  // 目标楼层列表（按优先级排序）
     std::vector<PassengerRequest> passengers_;  // 内部乘客
     int capacity_;                // 容量
     int stop_timer_;              // 停靠计时器（剩余停靠帧数）
     
 public:
+    Direction direction_;         // 当前方向
     Elevator(int id, int initial_floor = 1, int capacity = 10)
-        : id_(id), current_floor_(initial_floor), direction_(Direction::IDLE),
-          capacity_(capacity), stop_timer_(0) {}
+        : id_(id), current_floor_(initial_floor),
+          capacity_(capacity), stop_timer_(4), direction_(Direction::IDLE) {}
     
     int id() const { return id_; }
     int current_floor() const { return current_floor_; }
@@ -173,13 +174,42 @@ public:
         }
         
         // 移动到下一个目标
+        // int next_target = target_floors_[0];
+        // if (next_target > current_floor_) {
+        //     current_floor_++;
+        //     direction_ = Direction::UP;
+        // } else if (next_target < current_floor_) {
+        //     current_floor_--;
+        //     direction_ = Direction::DOWN;
+        // } else {
+        //     // 到达目标楼层，开始停靠
+        //     stop_timer_ = 4;  // 停靠4帧
+        // }
         int next_target = target_floors_[0];
         if (next_target > current_floor_) {
             current_floor_++;
             direction_ = Direction::UP;
+        bool flag=false;
+        for(auto f: target_floors_){
+            if (current_floor_==f){
+               flag=true; 
+            }
+        }
+            if(flag==true){
+                stop_timer_=4;
+            }
         } else if (next_target < current_floor_) {
             current_floor_--;
             direction_ = Direction::DOWN;
+        bool flag=false;
+        for(auto f: target_floors_){
+            if (current_floor_==f){
+               flag=true; 
+            }
+        }
+            if(flag==true){
+                stop_timer_=4;
+            }
         } else {
             // 到达目标楼层，开始停靠
             stop_timer_ = 4;  // 停靠4帧
@@ -188,12 +218,17 @@ public:
     
     // 在停靠时接收乘客
     bool can_pickup() const {
+        // if(stop_timer_ > 0 && static_cast<int>(passengers_.size()) < capacity_)
+        DEBUG("stop_timer_: %d, passenger_.size: %d, capacity: %d \n",stop_timer_ ,static_cast<int>(passengers_.size()) , capacity_ );
         return stop_timer_ > 0 && static_cast<int>(passengers_.size()) < capacity_;
     }
     
     void pickup_passenger(const PassengerRequest& req) {
         if (static_cast<int>(passengers_.size()) < capacity_) {
             passengers_.push_back(req);
+            DEBUG(
+                "passergers_.size()== %d", passengers_.size()
+            );
             add_target(req.to_floor);
         }
     }
@@ -264,35 +299,40 @@ public:
         // 更新所有电梯
         for (auto& elevator : elevators_) {
             elevator.update();
-            
             // 检查电梯是否可以接收乘客
             if (elevator.can_pickup()) {
                 int floor_num = elevator.current_floor();
                 Floor& floor = floors_[floor_num - 1];
-                
                 // 根据电梯方向接收乘客
-                if (elevator.direction() == Direction::UP && floor.has_up_request()) {
+                if (elevator.direction() == Direction::UP ) {
+                    while(elevator.can_pickup()&& floor.has_up_request()){
                     PassengerRequest req = floor.pop_up_request();
                     elevator.pickup_passenger(req);
-                    total_served_++;
                     total_wait_time_ += req.wait_time;
-                } else if (elevator.direction() == Direction::DOWN && floor.has_down_request()) {
+                    total_served_++;
+                    }
+                } else if (elevator.direction() == Direction::DOWN ) {
+                    while(elevator.can_pickup()&& floor.has_down_request()){
                     PassengerRequest req = floor.pop_down_request();
                     elevator.pickup_passenger(req);
-                    total_served_++;
                     total_wait_time_ += req.wait_time;
+                    total_served_++;
+                    }
                 } else if (elevator.direction() == Direction::IDLE) {
                     // 空闲时，可以接收任意方向的乘客
-                    if (floor.has_up_request()) {
+                    while(elevator.can_pickup()&& floor.has_up_request()){
                         PassengerRequest req = floor.pop_up_request();
                         elevator.pickup_passenger(req);
                         total_served_++;
                         total_wait_time_ += req.wait_time;
-                    } else if (floor.has_down_request()) {
+                        elevator.direction_ = Direction::UP;
+                    }
+                    while(elevator.direction()!=Direction::UP&&elevator.can_pickup()&& floor.has_down_request()){
                         PassengerRequest req = floor.pop_down_request();
                         elevator.pickup_passenger(req);
                         total_served_++;
                         total_wait_time_ += req.wait_time;
+                        elevator.direction_ = Direction::DOWN;
                     }
                 }
             }
