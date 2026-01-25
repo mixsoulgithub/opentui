@@ -32,12 +32,10 @@ struct PassengerRequest {
 
 // 楼层类：管理每层的等待队列
 class Floor {
-private:
+public:
     int floor_num_;
     std::vector<PassengerRequest> up_queue_;    // 向上等待队列
     std::vector<PassengerRequest> down_queue_;  // 向下等待队列
-    
-public:
     Floor(int floor_num) : floor_num_(floor_num) {}
     
     int floor_num() const { return floor_num_; }
@@ -84,7 +82,7 @@ class Elevator {
 private:
     int id_;
     int current_floor_;           // 当前位置（1-20）
-    std::vector<int> target_floors_;  // 目标楼层列表（按优先级排序）
+    int target_floor;  // 目标楼层列表（按优先级排序）
     std::vector<PassengerRequest> passengers_;  // 内部乘客
     int capacity_;                // 容量
     int stop_timer_;              // 停靠计时器（剩余停靠帧数）
@@ -92,7 +90,7 @@ private:
 public:
     Direction direction_;         // 当前方向
     Elevator(int id, int initial_floor = 1, int capacity = 10)
-        : id_(id), current_floor_(initial_floor),
+        : id_(id), current_floor_(initial_floor), target_floor(initial_floor),
           capacity_(capacity), stop_timer_(4), direction_(Direction::IDLE) {}
     
     int id() const { return id_; }
@@ -104,59 +102,21 @@ public:
     
     // 添加目标楼层
     void add_target(int floor) {
-        if (std::find(target_floors_.begin(), target_floors_.end(), floor) == target_floors_.end()) {
-            target_floors_.push_back(floor);
-            // 根据当前方向和位置排序
-            sort_targets();
+        if(direction_==Direction::DOWN && target_floor>floor){
+            target_floor=floor;
+        }
+        else if(direction_==Direction::UP && target_floor<floor){
+            target_floor=floor;
+        }
+        else{
+            DEBUG("target floor is already set to %d \n",target_floor);
+            target_floor=floor;
         }
     }
     
-    // 根据LOOK算法排序目标楼层
-    void sort_targets() {
-        if (target_floors_.empty()) {
-            direction_ = Direction::IDLE;
-            return;
-        }
-        
-        if (direction_ == Direction::IDLE) {
-            // 确定初始方向：选择最近的目标
-            int nearest = *std::min_element(target_floors_.begin(), target_floors_.end(),
-                [this](int a, int b) {
-                    return std::abs(a - current_floor_) < std::abs(b - current_floor_);
-                });
-            direction_ = (nearest > current_floor_) ? Direction::UP : Direction::DOWN;
-        }
-        
-        // LOOK算法：在当前方向上优先处理同方向的请求
-        std::sort(target_floors_.begin(), target_floors_.end(),
-            [this](int a, int b) {
-                bool a_same_dir = (direction_ == Direction::UP && a >= current_floor_) ||
-                                 (direction_ == Direction::DOWN && a <= current_floor_);
-                bool b_same_dir = (direction_ == Direction::UP && b >= current_floor_) ||
-                                 (direction_ == Direction::DOWN && b <= current_floor_);
-                
-                if (a_same_dir && !b_same_dir) return true;
-                if (!a_same_dir && b_same_dir) return false;
-                
-                if (direction_ == Direction::UP) {
-                    return a < b;  // 向上时，楼层小的优先
-                } else {
-                    return a > b;  // 向下时，楼层大的优先
-                }
-            });
-    }
     
     // 更新电梯状态（每帧调用）
     void update() {
-        if (stop_timer_ > 0) {
-            stop_timer_--;
-            return;
-        }
-        
-        // 移除已到达的目标楼层
-        target_floors_.erase(std::remove(target_floors_.begin(),target_floors_.end(),
-    current_floor_), target_floors_.end()); 
-        
         // 移除到达目标楼层的乘客
         passengers_.erase(
             std::remove_if(passengers_.begin(), passengers_.end(),
@@ -164,55 +124,24 @@ public:
             passengers_.end()
         );
         
-        // 重新排序目标
-        sort_targets();
-        
-        // 如果没有目标，停止
-        if (target_floors_.empty()) {
+        if (passengers_.empty() &&target_floor==current_floor_) {
+            DEBUG("passengers are empty, target floor is set to current floor \n");
             direction_ = Direction::IDLE;
             return;
         }
-        
-        // 移动到下一个目标
-        // int next_target = target_floors_[0];
-        // if (next_target > current_floor_) {
-        //     current_floor_++;
-        //     direction_ = Direction::UP;
-        // } else if (next_target < current_floor_) {
-        //     current_floor_--;
-        //     direction_ = Direction::DOWN;
-        // } else {
-        //     // 到达目标楼层，开始停靠
-        //     stop_timer_ = 4;  // 停靠4帧
-        // }
-        int next_target = target_floors_[0];
-        if (next_target > current_floor_) {
+        if(target_floor>current_floor_){
+            DEBUG("target floor is greater than current floor, direction is UP \n");
+            direction_=Direction::UP;
             current_floor_++;
-            direction_ = Direction::UP;
-        bool flag=false;
-        for(auto f: target_floors_){
-            if (current_floor_==f){
-               flag=true; 
-            }
-        }
-            if(flag==true){
-                stop_timer_=4;
-            }
-        } else if (next_target < current_floor_) {
+        }else if(target_floor<current_floor_){
+            DEBUG("target floor is %d, current floor is %d \n",target_floor,current_floor_);
+            DEBUG("target floor is less than current floor, direction is DOWN \n");
+            direction_=Direction::DOWN;
             current_floor_--;
-            direction_ = Direction::DOWN;
-        bool flag=false;
-        for(auto f: target_floors_){
-            if (current_floor_==f){
-               flag=true; 
-            }
-        }
-            if(flag==true){
-                stop_timer_=4;
-            }
-        } else {
-            // 到达目标楼层，开始停靠
-            stop_timer_ = 4;  // 停靠4帧
+            DEBUG("current floor is %d \n",current_floor_);
+        }else{
+            DEBUG("target floor is equal to current floor, direction is IDLE \n");
+            direction_=Direction::IDLE;
         }
     }
     
@@ -220,7 +149,7 @@ public:
     bool can_pickup() const {
         // if(stop_timer_ > 0 && static_cast<int>(passengers_.size()) < capacity_)
         DEBUG("stop_timer_: %d, passenger_.size: %d, capacity: %d \n",stop_timer_ ,static_cast<int>(passengers_.size()) , capacity_ );
-        return stop_timer_ > 0 && static_cast<int>(passengers_.size()) < capacity_;
+        return static_cast<int>(passengers_.size()) < capacity_;
     }
     
     void pickup_passenger(const PassengerRequest& req) {
@@ -232,9 +161,6 @@ public:
             add_target(req.to_floor);
         }
     }
-    
-    // 获取目标楼层列表（用于显示）
-    const std::vector<int>& get_targets() const { return target_floors_; }
 };
 
 // 电梯系统类
@@ -286,7 +212,7 @@ public:
         floor_population_.resize(NUM_FLOORS + 1, 10);
         
         // 初始化行动历史（每层记录向上/向下的概率）
-        floor_history_.resize(NUM_FLOORS + 1, std::vector<int>(2, 0));
+        floor_history_.resize(NUM_FLOORS + 1, std::vector<int>(2, 0));//+1?
     }
     
     // 更新系统状态（每帧调用）
@@ -305,7 +231,7 @@ public:
                 Floor& floor = floors_[floor_num - 1];
                 // 根据电梯方向接收乘客
                 if (elevator.direction() == Direction::UP ) {
-                    while(elevator.can_pickup()&& floor.has_up_request()){
+                    while(elevator.can_pickup() && floor.has_up_request()){
                     PassengerRequest req = floor.pop_up_request();
                     elevator.pickup_passenger(req);
                     total_wait_time_ += req.wait_time;
@@ -320,21 +246,31 @@ public:
                     }
                 } else if (elevator.direction() == Direction::IDLE) {
                     // 空闲时，可以接收任意方向的乘客
-                    while(elevator.can_pickup()&& floor.has_up_request()){
-                        PassengerRequest req = floor.pop_up_request();
-                        elevator.pickup_passenger(req);
-                        total_served_++;
-                        total_wait_time_ += req.wait_time;
-                        elevator.direction_ = Direction::UP;
-                    }
-                    while(elevator.direction()!=Direction::UP&&elevator.can_pickup()&& floor.has_down_request()){
-                        PassengerRequest req = floor.pop_down_request();
-                        elevator.pickup_passenger(req);
-                        total_served_++;
-                        total_wait_time_ += req.wait_time;
-                        elevator.direction_ = Direction::DOWN;
-                    }
+                    if(floor.has_up_request()){
+                        while(elevator.can_pickup()&& floor.has_up_request()){
+                            PassengerRequest req = floor.pop_up_request();
+                            elevator.pickup_passenger(req);
+                            DEBUG("pickup passenger from floor %d to floor %d \n",req.from_floor,req.to_floor);
+                            total_served_++;
+                            total_wait_time_ += req.wait_time;
+                            elevator.direction_ = Direction::UP;
+                        }
+                    }else if(floor.has_down_request()){
+                        while(elevator.can_pickup()&& floor.has_down_request()){
+                            PassengerRequest req = floor.pop_down_request();
+                            elevator.pickup_passenger(req);
+                            DEBUG("pickup passenger from floor %d to floor %d \n",req.from_floor,req.to_floor);
+                            total_served_++;
+                            total_wait_time_ += req.wait_time;
+                            elevator.direction_ = Direction::DOWN;
+                        }
+                 }
                 }
+            }
+            if(floors_[elevator.current_floor()-1].has_up_request()){
+                assign_elevator(floors_[elevator.current_floor()-1].up_queue_.front());
+            }else if(floors_[elevator.current_floor()-1].has_down_request()){
+                assign_elevator(floors_[elevator.current_floor()-1].down_queue_.front());
             }
         }
         
@@ -396,46 +332,45 @@ public:
         }
     }
     
-    // 分配电梯给请求（简单策略：选择最近且同方向的电梯）
+    // 分配电梯给请求（简单策略：选择按照最坏情况下最近的电梯）
     void assign_elevator(const PassengerRequest& req) {
-        int best_elevator = -1;
-        int min_distance = NUM_FLOORS + 1;
-        
+        int best_elevator = 0;
+        int best_distance=2*NUM_FLOORS; 
         for (size_t i = 0; i < elevators_.size(); ++i) {
             const Elevator& e = elevators_[i];
-            int distance = std::abs(e.current_floor() - req.from_floor);
-            
-            // 优先选择同方向且路径上的电梯
-            bool is_on_path = false;
-            if (e.direction() == Direction::UP && req.direction == Direction::UP &&
-                e.current_floor() <= req.from_floor) {
-                is_on_path = true;
-            } else if (e.direction() == Direction::DOWN && req.direction == Direction::DOWN &&
-                       e.current_floor() >= req.from_floor) {
-                is_on_path = true;
-            } else if (e.direction() == Direction::IDLE) {
-                is_on_path = true;
-            }
-            
-            if (is_on_path && distance < min_distance) {
-                min_distance = distance;
-                best_elevator = i;
-            }
-        }
-        
-        // 如果没找到合适的，选择最近的
-        if (best_elevator == -1) {
-            for (size_t i = 0; i < elevators_.size(); ++i) {
-                const Elevator& e = elevators_[i];
-                int distance = std::abs(e.current_floor() - req.from_floor);
-                if (distance < min_distance) {
-                    min_distance = distance;
-                    best_elevator = i;
+            int distance=0;
+            if(e.direction()==Direction::IDLE){
+                distance = std::abs(e.current_floor() - req.from_floor);
+            }else if(e.direction()==req.direction){
+                if(req.direction==Direction::UP ){
+                    if(e.current_floor()<=req.from_floor){
+                        distance = req.from_floor - e.current_floor();
+                    }else{
+                        distance = 2*NUM_FLOORS+ req.from_floor-e.current_floor();
+                    }
+                }else if(req.direction==Direction::DOWN ){
+                    if(e.current_floor()>=req.from_floor){
+                        distance = e.current_floor() - req.from_floor;
+                    }else{
+                        distance = 2*NUM_FLOORS+ e.current_floor()-req.from_floor;
+                    }
                 }
+            }else if(req.direction!=e.direction()){
+                if(req.direction==Direction::UP){
+                    distance = req.from_floor + e.current_floor();
+                }else if(req.direction==Direction::DOWN){
+                    distance = 2 * NUM_FLOORS - e.current_floor() - req.from_floor;
+                }
+            }
+            
+            if(distance<best_distance){
+                best_distance=distance;
+                best_elevator=i;
             }
         }
         
         if (best_elevator >= 0) {
+            DEBUG("assign elevator %d to request from floor %d to floor %d \n",best_elevator,req.from_floor,req.to_floor);
             elevators_[best_elevator].add_target(req.from_floor);
         }
     }
