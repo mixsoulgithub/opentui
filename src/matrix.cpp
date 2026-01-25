@@ -24,8 +24,39 @@ int main(int argc, char* argv[]) {
     // 创建屏幕
     terminal::Screen screen(height, width);
     
-    // 定义绿色（矩阵效果）
-    terminal::Color matrix_green(0x00FF00, 0x000000);  // 绿色前景，黑色背景
+    // 渐变颜色计算函数
+    // 根据字符在列中的位置（0=最上面，length-1=最前面）计算颜色
+    // 前面的字符更亮，后面的字符更暗，创造层次感
+    auto calculate_gradient_color = [](int index, int length) -> terminal::Color {
+        if (length <= 1) {
+            return terminal::Color(0x00FF00, 0x000000);  // 纯绿色
+        }
+        
+        // 计算相对位置（0.0 = 最上面/最暗, 1.0 = 最前面/最亮）
+        float position = static_cast<float>(index) / static_cast<float>(length - 1);
+        
+        // 使用更平滑的渐变曲线
+        // 前面的字符（接近1.0）应该非常亮，后面的字符（接近0.0）应该很暗
+        // 使用指数函数让前面的字符更突出
+        float brightness = position * position * position;  // 立方函数，让前面的字符更亮
+        
+        // 最前面的字符（底部）是纯绿色，最上面的字符是暗绿色
+        // 亮度范围：0x00（黑色）到 0xFF（最亮绿色）
+        int green_value = static_cast<int>(brightness * 255.0f);
+        
+        // 确保最小值不为0，让最上面的字符也能看到一点（创造拖尾效果）
+        green_value = std::max(green_value, 15);  // 最小亮度为15，保持可见性
+        
+        // 最前面的字符应该是纯绿色（最亮）
+        if (position > 0.8f) {
+            green_value = 255;  // 最前面的20%字符使用最亮绿色
+        }
+        
+        // 组合RGB颜色：只有绿色通道
+        int color = (green_value << 8);  // 0x00GG00格式
+        
+        return terminal::Color(color, 0x000000);
+    };
     
     // 可打印 ASCII 字符范围：32-126
     const int min_ascii = 32;
@@ -96,7 +127,10 @@ int main(int argc, char* argv[]) {
             for (size_t i = 0; i < column.positions.size(); ++i) {
                 int pos = column.positions[i];
                 if (pos >= 0 && pos < height) {
-                    screen.set_char(pos, col, column.chars[i], matrix_green);
+                    // 根据字符在列中的位置计算渐变颜色
+                    // i越大表示在列中越靠前（越接近底部），应该更亮
+                    terminal::Color char_color = calculate_gradient_color(i, column.length);
+                    screen.set_char(pos, col, column.chars[i], char_color);
                 }
             }
         }
@@ -118,7 +152,7 @@ int main(int argc, char* argv[]) {
         }
         
         // 控制帧率（约 30 FPS）
-        usleep(33333);  // 约 33ms
+        usleep(80000);  // 约 33ms
     }
     
     terminal::clear_screen();
